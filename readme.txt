@@ -1,7 +1,7 @@
 === GwiGwi Uji Baterai ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "original data" yang mudah dikutip Google dan AI search.
@@ -16,7 +16,7 @@ Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "o
 Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
 1. Klik "Cari video tes baterai di channel", atau tempel URL video.
 2. Klik "Proses video". Plugin membaca caption dulu; bila angka tidak disebut, Gemini menonton video (suara + teks di layar).
-3. Hasil masuk antrean beserta bukti (kutipan/detik). Centang yang benar lalu "Masukkan ke tabel". Angka yang sudah ada tidak ditimpa.
+3. Video diproses di server (halaman boleh ditutup). Hasil masuk antrean beserta bukti (kutipan/detik). Centang yang benar lalu "Masukkan ke tabel". Angka yang sudah ada tidak ditimpa.
 
 == Yang tampil di halaman ==
 * Temuan utama otomatis (SoT terlama, rata-rata, paling efisien per mAh, cas tercepat, paling irit saat gaming).
@@ -25,6 +25,10 @@ Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
 * Schema Dataset (Google Dataset Search) dan versi CSV di ?gub_csv=1.
 
 == Changelog ==
+
+= 1.3.0 =
+* Proses video YouTube kini berjalan di server (latar belakang): halaman admin boleh ditutup. Satu video per giliran, dipicu ulang otomatis lewat request ke server sendiri dengan WP-Cron sebagai cadangan.
+* Panel progres (jumlah video, hasil, log), tombol Hentikan, dan pemberitahuan di dashboard saat selesai.
 
 = 1.2.1 =
 * Perbaikan: video yang gagal diproses (timeout/error) tidak lagi ditandai selesai, jadi tetap tercentang untuk dicoba ulang.

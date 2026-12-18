@@ -75,7 +75,12 @@ class GUB_Admin {
 		<textarea id="gub-urls" class="large-text code" rows="3" placeholder="https://youtube.com/shorts/…"></textarea>
 		<div id="gub-list" style="margin:10px 0"></div>
 		<p><button type="button" class="button button-primary" id="gub-run">Proses video</button> <span id="gub-status"></span></p>
-		<p class="description"><strong>Biarkan halaman ini tetap terbuka</strong> sampai proses selesai. Video diproses satu per satu dari browser; kalau halaman ditutup, sisanya berhenti. Video yang gagal tetap tercentang untuk dicoba lagi.</p>
+		<p class="description">Video diproses <strong>di server, di latar belakang</strong>: halaman ini boleh ditutup. Saat selesai muncul pemberitahuan di dashboard. Video yang gagal tetap tercentang untuk dicoba lagi.</p>
+		<div id="gub-job" style="display:none;border:1px solid #c3c4c7;background:#fff;padding:10px 14px;max-width:900px">
+			<p style="margin:0 0 6px"><strong id="gub-job-title"></strong> <button type="button" class="button button-small" id="gub-stop">Hentikan</button></p>
+			<div style="height:8px;background:#f0f0f1;border-radius:4px;overflow:hidden"><div id="gub-job-bar" style="height:100%;width:0;background:#2271b1"></div></div>
+			<div id="gub-job-log" style="font-size:12px;margin-top:8px;max-height:180px;overflow:auto"></div>
+		</div>
 
 		<?php if ( $pending ) : ?>
 			<h3>Antrean hasil (<?php echo count( $pending ); ?>) — cek dulu sebelum masuk tabel</h3>
@@ -129,26 +134,34 @@ class GUB_Admin {
 					}).join('');
 				}).catch(function () { st.textContent = 'Gagal menghubungi server.'; });
 			};
+			var job = document.getElementById('gub-job'), timer = null;
+			function show(j) {
+				job.style.display = (j.total || j.running) ? 'block' : 'none';
+				document.getElementById('gub-job-title').textContent = j.running
+					? 'Memproses di latar belakang: ' + j.done + '/' + j.total + ' video' + (j.current ? ' (sedang: ' + j.current + ')' : '') + ', ' + j.added + ' hasil'
+					: 'Selesai: ' + j.done + '/' + j.total + ' video, ' + j.added + ' hasil masuk antrean.';
+				document.getElementById('gub-stop').style.display = j.running ? '' : 'none';
+				document.getElementById('gub-job-bar').style.width = (j.total ? Math.round(j.done / j.total * 100) : 0) + '%';
+				document.getElementById('gub-job-log').innerHTML = j.log.slice().reverse().map(esc).join('<br>');
+				if (j.running && !timer) { timer = setInterval(poll, 6000); }
+				if (!j.running && timer) { clearInterval(timer); timer = null; if (j.added) { st.innerHTML = '<a href="#gub-yt" onclick="location.reload()">Muat ulang untuk melihat antrean hasil</a>'; } }
+			}
+			function poll() { post({ action: 'gub_yt_job' }).then(function (r) { if (r.success) { show(r.data); } }); }
+			poll();
+			document.getElementById('gub-stop').onclick = function () { post({ action: 'gub_yt_stop' }).then(function (r) { if (r.success) { show(r.data); } }); };
 			document.getElementById('gub-run').onclick = function () {
 				var ids = Array.prototype.map.call(document.querySelectorAll('.gub-vid:checked'), function (c) { return c.value; });
 				var typed = (document.getElementById('gub-urls').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/g) || []).map(function (m) { return m.slice(-11); });
 				ids = ids.concat(typed).filter(function (v, i, a) { return a.indexOf(v) === i; });
 				if (!ids.length) { st.textContent = 'Pilih atau tempel video dulu.'; return; }
-				var i = 0, added = 0, log = [];
-				window.onbeforeunload = function () { return 'Proses belum selesai.'; };
-				(function next() {
-					if (i >= ids.length) {
-						window.onbeforeunload = null;
-						st.innerHTML = 'Selesai: ' + added + ' hasil masuk antrean. <a href="#gub-yt" onclick="location.reload()">Muat ulang untuk melihat</a><br><small>' + log.join('<br>') + '</small>';
-						return;
-					}
-					var id = ids[i++];
-					st.textContent = 'Memproses ' + i + '/' + ids.length + ' (' + id + ')… video panjang bisa butuh beberapa menit. Jangan tutup halaman ini.';
-					post({ action: 'gub_yt_extract', id: id }).then(function (r) {
-						if (r.success) { added += r.data.added; log.push(esc(id) + ': ' + esc(r.data.message)); }
-						else { log.push(esc(id) + ': ' + esc(r.data.message)); }
-					}).catch(function () { log.push(esc(id) + ': gagal (timeout server?)'); }).then(next);
-				})();
+				var f = new FormData(); f.append('action', 'gub_yt_enqueue'); f.append('nonce', nonce);
+				ids.forEach(function (id) { f.append('ids[]', id); });
+				st.textContent = 'Mengirim ' + ids.length + ' video ke antrean server…';
+				fetch(ajax, { method: 'POST', body: f, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+					if (!r.success) { st.textContent = r.data.message; return; }
+					st.textContent = ids.length + ' video masuk antrean server. Halaman ini boleh ditutup.';
+					show(r.data);
+				}).catch(function () { st.textContent = 'Gagal menghubungi server.'; });
 			};
 		})();
 		</script>

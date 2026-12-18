@@ -6,3 +6,6 @@ delete_option( 'gub_updated' );
 delete_option( 'gub_pending' );
 delete_option( 'gub_yt_done' );
 delete_option( 'gub_spec_sources' );
+delete_option( 'gub_yt_job' );
+delete_option( 'gub_bg_key' );
+wp_clear_scheduled_hook( 'gub_yt_worker' );

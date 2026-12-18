@@ -16,7 +16,13 @@ class GUB_YouTube {
 
 	public static function init() {
 		add_action( 'wp_ajax_gub_yt_find', array( __CLASS__, 'ajax_find' ) );
-		add_action( 'wp_ajax_gub_yt_extract', array( __CLASS__, 'ajax_extract' ) );
+		add_action( 'wp_ajax_gub_yt_enqueue', array( __CLASS__, 'ajax_enqueue' ) );
+		add_action( 'wp_ajax_gub_yt_job', array( __CLASS__, 'ajax_job' ) );
+		add_action( 'wp_ajax_gub_yt_stop', array( __CLASS__, 'ajax_stop' ) );
+		add_action( 'wp_ajax_gub_yt_bg', array( __CLASS__, 'ajax_bg' ) );
+		add_action( 'wp_ajax_nopriv_gub_yt_bg', array( __CLASS__, 'ajax_bg' ) );
+		add_action( 'gub_yt_worker', array( __CLASS__, 'worker' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
 		add_action( 'admin_post_gub_pending', array( __CLASS__, 'handle_pending' ) );
 	}
 
@@ -248,19 +254,17 @@ class GUB_YouTube {
 		return array( 'method' => 'gemini', 'phones' => (array) ( $res['phones'] ?? array() ), 'date' => $meta['date'] );
 	}
 
-	public static function ajax_extract() {
-		self::guard();
-		$id = isset( $_POST['id'] ) ? sanitize_text_field( wp_unslash( $_POST['id'] ) ) : ''; // phpcs:ignore
-		if ( ! preg_match( '/^[A-Za-z0-9_-]{11}$/', $id ) ) {
-			wp_send_json_error( array( 'message' => 'ID video tidak valid.' ) );
-		}
-		@set_time_limit( 600 ); // phpcs:ignore
+	/**
+	 * Proses satu video: ekstrak angka, simpan ke antrean hasil, catat status.
+	 *
+	 * @return array|WP_Error { added, message }
+	 */
+	public static function process_one( $id ) {
 		$res = self::extract( $id );
-
 		if ( is_wp_error( $res ) ) {
 			// Gagal (timeout, kuota, error API): JANGAN ditandai selesai supaya bisa diulang.
 			self::mark( $id, -1, $res->get_error_message() );
-			wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+			return $res;
 		}
 		$added   = 0;
 		$pending = self::pending();
@@ -293,11 +297,171 @@ class GUB_YouTube {
 		}
 		update_option( self::PENDING, $pending, false );
 		self::mark( $id, $added, '' );
-		wp_send_json_success( array(
-			'added'  => $added,
-			'method' => 'caption' === $res['method'] ? 'caption' : 'Gemini',
-			'message' => $added ? $added . ' hasil masuk antrean (lewat ' . ( 'caption' === $res['method'] ? 'caption' : 'Gemini' ) . ').' : 'Tidak ada angka hasil uji di video ini.',
+		$via = 'caption' === $res['method'] ? 'caption' : 'Gemini';
+		return array(
+			'added'   => $added,
+			'message' => $added ? $added . ' hasil masuk antrean (lewat ' . $via . ').' : 'Tidak ada angka hasil uji di video ini.',
+		);
+	}
+
+	/* ================= Proses di latar belakang ================= */
+
+	const JOB  = 'gub_yt_job';
+	const LOCK = 'gub_yt_lock';
+
+	public static function job() {
+		$j = get_option( self::JOB, array() );
+		return array_merge( array( 'queue' => array(), 'total' => 0, 'done' => 0, 'added' => 0, 'current' => '', 'log' => array(), 'started' => 0, 'finished' => 0, 'seen' => 1, 'beat' => 0 ), is_array( $j ) ? $j : array() );
+	}
+
+	private static function save_job( $j ) {
+		update_option( self::JOB, $j, false );
+	}
+
+	private static function bg_key() {
+		$k = get_option( 'gub_bg_key' );
+		if ( ! $k ) {
+			$k = wp_generate_password( 32, false );
+			update_option( 'gub_bg_key', $k, false );
+		}
+		return $k;
+	}
+
+	/** Picu worker lewat request ke server sendiri (tidak menunggu jawaban), plus WP-Cron sebagai cadangan. */
+	public static function kick() {
+		if ( ! wp_next_scheduled( 'gub_yt_worker' ) ) {
+			wp_schedule_single_event( time() + 120, 'gub_yt_worker' );
+		}
+		wp_remote_post( admin_url( 'admin-ajax.php' ), array(
+			'blocking'  => false,
+			'timeout'   => 1,
+			'sslverify' => false,
+			'body'      => array( 'action' => 'gub_yt_bg', 'key' => self::bg_key() ),
 		) );
+	}
+
+	public static function ajax_enqueue() {
+		self::guard();
+		$ids = array_values( array_unique( array_filter( array_map( function ( $v ) {
+			$v = sanitize_text_field( (string) $v );
+			return preg_match( '/^[A-Za-z0-9_-]{11}$/', $v ) ? $v : '';
+		}, (array) wp_unslash( $_POST['ids'] ?? array() ) ) ) ) ); // phpcs:ignore
+		if ( ! $ids ) {
+			wp_send_json_error( array( 'message' => 'Pilih atau tempel video dulu.' ) );
+		}
+		$j = self::job();
+		if ( ! $j['queue'] ) { // Mulai sesi baru.
+			$j = array_merge( $j, array( 'total' => 0, 'done' => 0, 'added' => 0, 'log' => array(), 'started' => time(), 'finished' => 0 ) );
+		}
+		$new          = array_values( array_diff( $ids, $j['queue'], array( $j['current'] ) ) );
+		$j['queue']   = array_merge( $j['queue'], $new );
+		$j['total']  += count( $new );
+		$j['seen']    = 0;
+		self::save_job( $j );
+		self::kick();
+		wp_send_json_success( self::job_public() );
+	}
+
+	public static function ajax_job() {
+		self::guard();
+		$j = self::job();
+		// Worker macet (tidak ada detak > 10 menit) tapi antrean masih ada: picu ulang.
+		if ( $j['queue'] && time() - (int) $j['beat'] > 600 && ! get_transient( self::LOCK ) ) {
+			self::kick();
+		}
+		wp_send_json_success( self::job_public() );
+	}
+
+	public static function ajax_stop() {
+		self::guard();
+		$j          = self::job();
+		$j['log'][] = 'Dihentikan: ' . count( $j['queue'] ) . ' video dibatalkan.';
+		$j['queue'] = array();
+		$j['finished'] = time();
+		self::save_job( $j );
+		wp_send_json_success( self::job_public() );
+	}
+
+	public static function job_public() {
+		$j = self::job();
+		return array(
+			'running' => (bool) ( $j['queue'] || $j['current'] ),
+			'total'   => (int) $j['total'],
+			'done'    => (int) $j['done'],
+			'added'   => (int) $j['added'],
+			'current' => (string) $j['current'],
+			'left'    => count( $j['queue'] ),
+			'log'     => array_slice( (array) $j['log'], -30 ),
+		);
+	}
+
+	/** Endpoint loopback (tanpa login, dilindungi kunci rahasia). */
+	public static function ajax_bg() {
+		$key = isset( $_POST['key'] ) ? (string) wp_unslash( $_POST['key'] ) : ''; // phpcs:ignore
+		if ( ! hash_equals( self::bg_key(), $key ) ) {
+			wp_die( '', '', array( 'response' => 403 ) );
+		}
+		self::worker();
+		wp_die();
+	}
+
+	/** Kerjakan satu video, lalu picu dirinya lagi bila antrean masih ada. */
+	public static function worker() {
+		if ( ! self::ready() || get_transient( self::LOCK ) ) {
+			return;
+		}
+		$j = self::job();
+		if ( ! $j['queue'] ) {
+			return;
+		}
+		set_transient( self::LOCK, 1, 15 * MINUTE_IN_SECONDS );
+		ignore_user_abort( true );
+		@set_time_limit( 900 ); // phpcs:ignore
+
+		$id           = array_shift( $j['queue'] );
+		$j['current'] = $id;
+		$j['beat']    = time();
+		self::save_job( $j );
+
+		$res = self::process_one( $id );
+
+		$j            = self::job(); // Bisa berubah (ditambah/dihentikan) selama proses.
+		$j['current'] = '';
+		$j['done']++;
+		$j['beat']    = time();
+		if ( is_wp_error( $res ) ) {
+			$j['log'][] = $id . ': gagal — ' . $res->get_error_message();
+		} else {
+			$j['added'] += (int) $res['added'];
+			$j['log'][]  = $id . ': ' . $res['message'];
+		}
+		$j['log'] = array_slice( $j['log'], -60 );
+		if ( ! $j['queue'] ) {
+			$j['finished'] = time();
+		}
+		self::save_job( $j );
+		delete_transient( self::LOCK );
+
+		if ( $j['queue'] ) {
+			self::kick();
+		}
+	}
+
+	/** Pemberitahuan di admin saat proses latar belakang selesai. */
+	public static function notice() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$j = self::job();
+		if ( $j['seen'] || ! $j['finished'] || $j['queue'] ) {
+			return;
+		}
+		$url = admin_url( 'options-general.php?page=' . GUB_Admin::SLUG . '#gub-yt' );
+		echo '<div class="notice notice-success is-dismissible"><p><strong>Uji Baterai:</strong> proses YouTube selesai, ' . (int) $j['done'] . ' video diproses, ' . (int) $j['added'] . ' hasil masuk antrean. <a href="' . esc_url( $url ) . '">Cek dan masukkan ke tabel</a></p></div>';
+		if ( isset( $_GET['page'] ) && GUB_Admin::SLUG === $_GET['page'] ) { // phpcs:ignore
+			$j['seen'] = 1;
+			self::save_job( $j );
+		}
 	}
 
 	/* ================= Antrean: tambahkan / abaikan ================= */
