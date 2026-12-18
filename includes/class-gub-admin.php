@@ -53,6 +53,7 @@ class GUB_Admin {
 		$meta['license'] = esc_url_raw( $meta['license'] );
 		update_option( GUB_Data::META, $meta, false );
 		update_option( 'gub_updated', time(), false );
+		GUB_Data::purge_pages();
 
 		wp_safe_redirect( admin_url( 'options-general.php?page=' . self::SLUG . '&msg=' . $msg ) );
 		exit;

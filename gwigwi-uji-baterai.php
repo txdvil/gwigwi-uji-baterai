@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       GwiGwi Uji Baterai
  * Description:       Tabel data uji baterai (bisa diambil otomatis dari video YouTube GwiGwi) (screen-on-time) HP yang bisa diurutkan & difilter, lengkap dengan metodologi, temuan utama, schema Dataset, dan unduhan CSV. Pasang dengan shortcode [uji_baterai].
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            txdvil
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GUB_VERSION', '1.0.0' );
+define( 'GUB_VERSION', '1.0.1' );
 define( 'GUB_FILE', __FILE__ );
 define( 'GUB_URL', plugin_dir_url( __FILE__ ) );
 

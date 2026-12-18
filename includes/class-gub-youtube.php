@@ -305,6 +305,7 @@ class GUB_YouTube {
 		if ( 'add' === $act ) {
 			update_option( GUB_Data::ROWS, $rows, false );
 			update_option( 'gub_updated', time(), false );
+			GUB_Data::purge_pages();
 		}
 		wp_safe_redirect( admin_url( 'options-general.php?page=' . GUB_Admin::SLUG . '&msg=' . ( 'add' === $act ? 'pending-add-' : 'pending-skip-' ) . $n . '#gub-yt' ) );
 		exit;

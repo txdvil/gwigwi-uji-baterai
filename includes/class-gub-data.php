@@ -26,6 +26,34 @@ class GUB_Data {
 		);
 	}
 
+	/**
+	 * Bersihkan cache halaman yang memakai [uji_baterai] setelah data berubah
+	 * (LiteSpeed Cache, WP Rocket, W3TC, WP Super Cache, SG Optimizer, Cloudflare APO lewat plugin).
+	 */
+	public static function purge_pages() {
+		global $wpdb;
+		$ids = $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_content LIKE '%[uji_baterai%'" ); // phpcs:ignore
+		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
+			clean_post_cache( $id );
+			do_action( 'litespeed_purge_post', $id );
+			if ( function_exists( 'rocket_clean_post' ) ) {
+				rocket_clean_post( $id );
+			}
+			if ( function_exists( 'w3tc_flush_post' ) ) {
+				w3tc_flush_post( $id );
+			}
+			if ( function_exists( 'wpsc_delete_post_cache' ) ) {
+				wpsc_delete_post_cache( $id );
+			}
+			if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+				sg_cachepress_purge_cache( get_permalink( $id ) );
+			}
+		}
+		// CSV juga ikut disajikan ulang.
+		do_action( 'litespeed_purge_url', add_query_arg( 'gub_csv', 1, home_url( '/' ) ) );
+		return count( (array) $ids );
+	}
+
 	public static function rows() {
 		$r = get_option( self::ROWS, array() );
 		return is_array( $r ) ? $r : array();

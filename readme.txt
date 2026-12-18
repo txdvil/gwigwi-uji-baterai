@@ -1,7 +1,7 @@
 === GwiGwi Uji Baterai ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 
 Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "original data" yang mudah dikutip Google dan AI search.
@@ -25,6 +25,9 @@ Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
 * Schema Dataset (Google Dataset Search) dan versi CSV di ?gub_csv=1.
 
 == Changelog ==
+
+= 1.0.1 =
+* Cache halaman berisi [uji_baterai] (LiteSpeed Cache, WP Rocket, W3TC, WP Super Cache, SiteGround) otomatis dibersihkan setiap data disimpan atau hasil YouTube dimasukkan ke tabel.
 
 = 1.0.0 =
 * Rilis pertama: tabel uji baterai, temuan utama, metodologi, schema Dataset, CSV.
