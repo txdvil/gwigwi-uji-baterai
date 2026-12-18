@@ -12,6 +12,12 @@ Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "o
 3. Buat halaman baru (mis. "Data Uji Baterai HP GwiGwi") berisi shortcode [uji_baterai].
 4. Tautkan halaman itu dari setiap artikel review HP, dan isi URL review di tiap baris.
 
+== Ambil dari YouTube ==
+Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
+1. Klik "Cari video tes baterai di channel", atau tempel URL video.
+2. Klik "Proses video". Plugin membaca caption dulu; bila angka tidak disebut, Gemini menonton video (suara + teks di layar).
+3. Hasil masuk antrean beserta bukti (kutipan/detik). Centang yang benar lalu "Masukkan ke tabel". Angka yang sudah ada tidak ditimpa.
+
 == Yang tampil di halaman ==
 * Temuan utama otomatis (SoT terlama, rata-rata, paling efisien per mAh, cas tercepat, paling irit saat gaming).
 * Tabel yang bisa diurutkan, dicari, dan difilter per merek (nyaman di HP).
@@ -22,3 +28,4 @@ Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "o
 
 = 1.0.0 =
 * Rilis pertama: tabel uji baterai, temuan utama, metodologi, schema Dataset, CSV.
+* Ambil data dari video YouTube GwiGwi (caption, lalu Gemini) dengan antrean cek sebelum masuk tabel.

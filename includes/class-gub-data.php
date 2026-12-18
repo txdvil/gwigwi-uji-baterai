@@ -21,6 +21,7 @@ class GUB_Data {
 			'price'    => array( 'Harga (Rp)', 'int' ),
 			'tested'   => array( 'Tanggal uji', 'date' ),
 			'review'   => array( 'URL review', 'url' ),
+			'video'    => array( 'Video uji', 'url' ),
 			'note'     => array( 'Catatan', 'text' ),
 		);
 	}

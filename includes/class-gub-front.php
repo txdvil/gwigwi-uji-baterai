@@ -121,6 +121,7 @@ class GUB_Front {
 							if ( 'model' === $k ) {
 								$name = trim( $r['brand'] . ' ' . $r['model'] );
 								$txt  = $r['review'] ? '<a href="' . esc_url( $r['review'] ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name );
+								$txt .= ! empty( $r['video'] ) ? ' <a href="' . esc_url( $r['video'] ) . '" target="_blank" rel="noopener" title="Video pengujian" aria-label="Video pengujian ' . esc_attr( $name ) . '">▶</a>' : '';
 								$txt .= $r['note'] ? '<br><small>' . esc_html( $r['note'] ) . '</small>' : '';
 								$sort = $name;
 							} elseif ( 'sot' === $k ) {

@@ -58,6 +58,100 @@ class GUB_Admin {
 		exit;
 	}
 
+	private static function render_youtube() {
+		$pending = GUB_YouTube::pending();
+		?>
+		<h2 id="gub-yt">Ambil dari YouTube</h2>
+		<?php if ( ! GUB_YouTube::ready() ) : ?>
+			<p>Butuh plugin <strong>GwiGwi Paraphraser</strong> aktif di situs ini (dipakai untuk API YouTube, caption, Claude, dan Gemini).</p>
+			<?php return; ?>
+		<?php endif; ?>
+		<p>Plugin membaca <strong>caption</strong> video dulu. Kalau angka SoT/charging tidak disebut di caption, video <strong>ditonton Gemini</strong> (suara dan teks di layar, termasuk screenshot AccuBattery). Hasilnya masuk antrean di bawah untuk Anda cek, tidak langsung ke tabel.</p>
+		<p>
+			<button type="button" class="button" id="gub-find">Cari video tes baterai di channel</button>
+			<span class="description">atau tempel URL video (satu per baris):</span>
+		</p>
+		<textarea id="gub-urls" class="large-text code" rows="3" placeholder="https://youtube.com/shorts/…"></textarea>
+		<div id="gub-list" style="margin:10px 0"></div>
+		<p><button type="button" class="button button-primary" id="gub-run">Proses video</button> <span id="gub-status"></span></p>
+
+		<?php if ( $pending ) : ?>
+			<h3>Antrean hasil (<?php echo count( $pending ); ?>) — cek dulu sebelum masuk tabel</h3>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="gub_pending">
+				<?php wp_nonce_field( 'gub_pending' ); ?>
+				<div style="overflow-x:auto">
+				<table class="widefat striped">
+					<thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('.gub-pk').forEach(function(c){c.checked=this.checked}.bind(this))"></th><th>HP</th><th>SoT</th><th>Gaming 1 jam</th><th>Cas 0–100%</th><th>mAh</th><th>Sumber</th><th>Bukti</th></tr></thead>
+					<tbody>
+					<?php foreach ( $pending as $p ) : $r = $p['row']; ?>
+						<tr>
+							<td><input type="checkbox" class="gub-pk" name="keys[]" value="<?php echo esc_attr( $p['key'] ); ?>"></td>
+							<td><strong><?php echo esc_html( trim( $r['brand'] . ' ' . $r['model'] ) ); ?></strong><?php echo $r['chipset'] ? '<br><small>' . esc_html( $r['chipset'] ) . '</small>' : ''; ?><?php echo $r['note'] ? '<br><small>' . esc_html( $r['note'] ) . '</small>' : ''; ?></td>
+							<td><?php echo esc_html( GUB_Data::sot_label( $r['sot'] ) ); ?></td>
+							<td><?php echo '' === $r['gaming'] ? '–' : esc_html( $r['gaming'] ) . '%'; ?></td>
+							<td><?php echo '' === $r['charge'] ? '–' : (int) $r['charge'] . ' mnt' . ( $r['watt'] ? ' (' . (int) $r['watt'] . 'W)' : '' ); ?></td>
+							<td><?php echo '' === $r['mah'] ? '–' : esc_html( number_format_i18n( $r['mah'] ) ); ?></td>
+							<td><a href="<?php echo esc_url( $r['video'] ); ?>" target="_blank" rel="noopener">Video</a><br><small><?php echo 'caption' === $p['method'] ? 'caption' : 'Gemini'; ?></small></td>
+							<td style="max-width:280px"><small><?php echo esc_html( $p['evidence'] ); ?></small></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				</div>
+				<p>
+					<button class="button button-primary" name="act" value="add">Masukkan yang dicentang ke tabel</button>
+					<button class="button" name="act" value="skip">Abaikan yang dicentang</button>
+				</p>
+				<p class="description">HP yang sudah ada di tabel (merek + model sama) hanya diisi kolom yang masih kosong. Angka yang sudah Anda isi tidak ditimpa.</p>
+			</form>
+		<?php endif; ?>
+
+		<script>
+		(function () {
+			var nonce = <?php echo wp_json_encode( wp_create_nonce( 'gub_yt' ) ); ?>, ajax = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
+			var list = document.getElementById('gub-list'), st = document.getElementById('gub-status');
+			function post(data) {
+				var f = new FormData(); f.append('nonce', nonce);
+				Object.keys(data).forEach(function (k) { f.append(k, data[k]); });
+				return fetch(ajax, { method: 'POST', body: f, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+			}
+			function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+			document.getElementById('gub-find').onclick = function () {
+				st.textContent = 'Mencari…';
+				post({ action: 'gub_yt_find' }).then(function (r) {
+					if (!r.success) { st.textContent = r.data.message; return; }
+					st.textContent = r.data.videos.length + ' video ditemukan. Yang sudah pernah diproses tidak dicentang.';
+					list.innerHTML = r.data.videos.map(function (v) {
+						return '<label style="display:block;margin:3px 0"><input type="checkbox" class="gub-vid" value="' + v.id + '"' + (v.done ? '' : ' checked') + '> ' + esc(v.date) + ' — ' + esc(v.title) + (v.done ? ' <em>(sudah diproses)</em>' : '') + ' <a href="https://youtu.be/' + v.id + '" target="_blank">▶</a></label>';
+					}).join('');
+				}).catch(function () { st.textContent = 'Gagal menghubungi server.'; });
+			};
+			document.getElementById('gub-run').onclick = function () {
+				var ids = Array.prototype.map.call(document.querySelectorAll('.gub-vid:checked'), function (c) { return c.value; });
+				var typed = (document.getElementById('gub-urls').value.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/g) || []).map(function (m) { return m.slice(-11); });
+				ids = ids.concat(typed).filter(function (v, i, a) { return a.indexOf(v) === i; });
+				if (!ids.length) { st.textContent = 'Pilih atau tempel video dulu.'; return; }
+				var i = 0, added = 0, log = [];
+				(function next() {
+					if (i >= ids.length) {
+						st.innerHTML = 'Selesai: ' + added + ' hasil masuk antrean. <a href="#gub-yt" onclick="location.reload()">Muat ulang untuk melihat</a><br><small>' + log.join('<br>') + '</small>';
+						return;
+					}
+					var id = ids[i++];
+					st.textContent = 'Memproses ' + i + '/' + ids.length + ' (' + id + ')… video panjang bisa butuh beberapa menit.';
+					post({ action: 'gub_yt_extract', id: id }).then(function (r) {
+						if (r.success) { added += r.data.added; log.push(esc(id) + ': ' + esc(r.data.message)); }
+						else { log.push(esc(id) + ': ' + esc(r.data.message)); }
+					}).catch(function () { log.push(esc(id) + ': gagal (timeout server?)'); }).then(next);
+				})();
+			};
+		})();
+		</script>
+		<hr>
+		<?php
+	}
+
 	public static function render() {
 		$cols = GUB_Data::cols();
 		$meta = GUB_Data::meta();
@@ -67,11 +161,17 @@ class GUB_Admin {
 			<h1>Data Uji Baterai</h1>
 			<?php if ( 'saved' === $msg ) : ?>
 				<div class="notice notice-success"><p>Tersimpan.</p></div>
+			<?php elseif ( 0 === strpos( $msg, 'pending-add-' ) ) : ?>
+				<div class="notice notice-success"><p><?php echo (int) substr( $msg, 12 ); ?> hasil dari YouTube dimasukkan ke tabel.</p></div>
+			<?php elseif ( 0 === strpos( $msg, 'pending-skip-' ) ) : ?>
+				<div class="notice notice-success"><p><?php echo (int) substr( $msg, 13 ); ?> hasil diabaikan.</p></div>
 			<?php elseif ( 0 === strpos( $msg, 'imported-' ) ) : ?>
 				<div class="notice notice-success"><p><?php echo (int) substr( $msg, 9 ); ?> baris diimpor dari CSV.</p></div>
 			<?php endif; ?>
 			<p>Pasang di halaman mana pun dengan shortcode <code>[uji_baterai]</code>. Tabel publik bisa diurutkan dan difilter, ada temuan utama otomatis, metodologi, schema <em>Dataset</em>, dan versi CSV di <a href="<?php echo esc_url( GUB_Front::csv_url() ); ?>"><?php echo esc_html( GUB_Front::csv_url() ); ?></a>.</p>
 			<p><strong>Tips:</strong> isi URL review supaya setiap baris menautkan ke artikel review HP-nya (link internal), dan tautkan halaman ini dari setiap artikel review.</p>
+
+			<?php self::render_youtube(); ?>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="gub-form">
 				<input type="hidden" name="action" value="gub_save">
