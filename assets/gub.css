@@ -1,0 +1,15 @@
+.gub-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
+.gub-tools input,.gub-tools select{padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:14px}
+.gub-search{flex:1;min-width:180px}
+.gub-csv{margin-left:auto;font-size:14px}
+.gub-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gub-table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
+.gub-table th,.gub-table td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);text-align:left;vertical-align:top}
+.gub-table th{cursor:pointer;white-space:nowrap;user-select:none;background:rgba(0,0,0,.03)}
+.gub-table th[data-type=int],.gub-table th[data-type=num],.gub-table td:nth-child(n+3){text-align:right}
+.gub-table td:nth-child(n+3){white-space:nowrap}
+.gub-table th.asc:after{content:" ▲";font-size:.8em}
+.gub-table th.desc:after{content:" ▼";font-size:.8em}
+.gub-table td small{opacity:.7}
+.gub-small{font-size:13px;opacity:.75}
+.gub-findings li{margin-bottom:4px}
