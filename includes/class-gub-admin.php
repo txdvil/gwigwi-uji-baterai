@@ -75,6 +75,7 @@ class GUB_Admin {
 		<textarea id="gub-urls" class="large-text code" rows="3" placeholder="https://youtube.com/shorts/…"></textarea>
 		<div id="gub-list" style="margin:10px 0"></div>
 		<p><button type="button" class="button button-primary" id="gub-run">Proses video</button> <span id="gub-status"></span></p>
+		<p class="description"><strong>Biarkan halaman ini tetap terbuka</strong> sampai proses selesai. Video diproses satu per satu dari browser; kalau halaman ditutup, sisanya berhenti. Video yang gagal tetap tercentang untuk dicoba lagi.</p>
 
 		<?php if ( $pending ) : ?>
 			<h3>Antrean hasil (<?php echo count( $pending ); ?>) — cek dulu sebelum masuk tabel</h3>
@@ -124,7 +125,7 @@ class GUB_Admin {
 					if (!r.success) { st.textContent = r.data.message; return; }
 					st.textContent = r.data.videos.length + ' video ditemukan. Yang sudah pernah diproses tidak dicentang.';
 					list.innerHTML = r.data.videos.map(function (v) {
-						return '<label style="display:block;margin:3px 0"><input type="checkbox" class="gub-vid" value="' + v.id + '"' + (v.done ? '' : ' checked') + '> ' + esc(v.date) + ' — ' + esc(v.title) + (v.done ? ' <em>(sudah diproses)</em>' : '') + ' <a href="https://youtu.be/' + v.id + '" target="_blank">▶</a></label>';
+						return '<label style="display:block;margin:3px 0"><input type="checkbox" class="gub-vid" value="' + v.id + '"' + (v.done ? '' : ' checked') + '> ' + esc(v.date) + ' — ' + esc(v.title) + (v.state === 'ok' ? ' <em style="color:#00a32a">(sudah: ' + esc(v.info) + ')</em>' : v.state === 'none' ? ' <em>(sudah: tidak ada angka)</em>' : v.state === 'fail' ? ' <em style="color:#b32d2e">(gagal: ' + esc(v.info) + ' — dicoba lagi)</em>' : v.state === 'old' ? ' <em>(pernah diproses, hasil tidak tercatat — diulang)</em>' : '') + ' <a href="https://youtu.be/' + v.id + '" target="_blank">▶</a></label>';
 					}).join('');
 				}).catch(function () { st.textContent = 'Gagal menghubungi server.'; });
 			};
@@ -134,13 +135,15 @@ class GUB_Admin {
 				ids = ids.concat(typed).filter(function (v, i, a) { return a.indexOf(v) === i; });
 				if (!ids.length) { st.textContent = 'Pilih atau tempel video dulu.'; return; }
 				var i = 0, added = 0, log = [];
+				window.onbeforeunload = function () { return 'Proses belum selesai.'; };
 				(function next() {
 					if (i >= ids.length) {
+						window.onbeforeunload = null;
 						st.innerHTML = 'Selesai: ' + added + ' hasil masuk antrean. <a href="#gub-yt" onclick="location.reload()">Muat ulang untuk melihat</a><br><small>' + log.join('<br>') + '</small>';
 						return;
 					}
 					var id = ids[i++];
-					st.textContent = 'Memproses ' + i + '/' + ids.length + ' (' + id + ')… video panjang bisa butuh beberapa menit.';
+					st.textContent = 'Memproses ' + i + '/' + ids.length + ' (' + id + ')… video panjang bisa butuh beberapa menit. Jangan tutup halaman ini.';
 					post({ action: 'gub_yt_extract', id: id }).then(function (r) {
 						if (r.success) { added += r.data.added; log.push(esc(id) + ': ' + esc(r.data.message)); }
 						else { log.push(esc(id) + ': ' + esc(r.data.message)); }

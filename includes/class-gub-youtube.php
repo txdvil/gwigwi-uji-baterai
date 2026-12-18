@@ -35,6 +35,26 @@ class GUB_YouTube {
 		return is_array( $d ) ? $d : array();
 	}
 
+	/** Catat hasil per video: n = jumlah hasil (0 = tidak ada angka), -1 = gagal. */
+	private static function mark( $id, $n, $err ) {
+		$done        = self::done();
+		$done[ $id ] = array( 't' => time(), 'n' => (int) $n, 'err' => mb_substr( (string) $err, 0, 160 ) );
+		update_option( self::DONE, $done, false );
+	}
+
+	/** Status video untuk daftar: '' (belum), 'ok', 'none', 'fail', 'old' (diproses versi lama, hasil tidak diketahui). */
+	public static function status( $id ) {
+		$d = self::done();
+		if ( ! isset( $d[ $id ] ) ) {
+			return array( '', '' );
+		}
+		$x = $d[ $id ];
+		if ( ! is_array( $x ) ) {
+			return array( 'old', '' ); // Versi 1.0.x tidak mencatat hasilnya (bisa saja gagal): tawarkan ulang.
+		}
+		return $x['n'] < 0 ? array( 'fail', $x['err'] ) : array( $x['n'] ? 'ok' : 'none', $x['n'] ? $x['n'] . ' hasil' : 'tidak ada angka' );
+	}
+
 	private static function guard() {
 		if ( ! current_user_can( 'manage_options' ) || ! check_ajax_referer( 'gub_yt', 'nonce', false ) ) {
 			wp_send_json_error( array( 'message' => 'Sesi habis, muat ulang halaman.' ), 403 );
@@ -97,9 +117,11 @@ class GUB_YouTube {
 		if ( ! $found && $errors ) {
 			wp_send_json_error( array( 'message' => 'Pencarian YouTube gagal: ' . implode( '; ', array_unique( $errors ) ) ) );
 		}
-		$done = self::done();
 		foreach ( $found as $id => &$f ) {
-			$f['done'] = isset( $done[ $id ] );
+			list( $st, $info ) = self::status( $id );
+			$f['state']  = $st;
+			$f['info']   = $info;
+			$f['done']   = in_array( $st, array( 'ok', 'none' ), true );
 		}
 		unset( $f );
 		uasort( $found, function ( $a, $b ) {
@@ -235,11 +257,9 @@ class GUB_YouTube {
 		@set_time_limit( 600 ); // phpcs:ignore
 		$res = self::extract( $id );
 
-		$done        = self::done();
-		$done[ $id ] = time();
-		update_option( self::DONE, $done, false );
-
 		if ( is_wp_error( $res ) ) {
+			// Gagal (timeout, kuota, error API): JANGAN ditandai selesai supaya bisa diulang.
+			self::mark( $id, -1, $res->get_error_message() );
 			wp_send_json_error( array( 'message' => $res->get_error_message() ) );
 		}
 		$added   = 0;
@@ -272,6 +292,7 @@ class GUB_YouTube {
 			$added++;
 		}
 		update_option( self::PENDING, $pending, false );
+		self::mark( $id, $added, '' );
 		wp_send_json_success( array(
 			'added'  => $added,
 			'method' => 'caption' === $res['method'] ? 'caption' : 'Gemini',
