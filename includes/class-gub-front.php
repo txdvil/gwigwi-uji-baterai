@@ -72,10 +72,15 @@ class GUB_Front {
 		return $f;
 	}
 
+	/** Nilai satu metrik untuk kartu: [teks utama, teks kecil] atau null bila kosong. */
+	private static function fmt_sot( $min ) {
+		$min = (int) $min;
+		return array( floor( $min / 60 ) . '<small>j</small> ' . ( $min % 60 ) . '<small>m</small>', '' );
+	}
+
 	public static function shortcode( $atts ) {
 		$rows = GUB_Data::rows();
 		$meta = GUB_Data::meta();
-		$cols = GUB_Data::cols();
 		if ( ! $rows ) {
 			return current_user_can( 'manage_options' ) ? '<p><em>Belum ada data uji baterai. Isi di Pengaturan › Uji Baterai.</em></p>' : '';
 		}
@@ -85,67 +90,104 @@ class GUB_Front {
 		wp_enqueue_style( 'gub', GUB_URL . 'assets/gub.css', array(), GUB_VERSION );
 		wp_enqueue_script( 'gub', GUB_URL . 'assets/gub.js', array(), GUB_VERSION, true );
 
-		$show = array( 'model', 'chipset', 'mah', 'sot', 'gaming', 'charge', 'tested' );
 		$brands = array_unique( array_filter( wp_list_pluck( $rows, 'brand' ) ) );
 		sort( $brands );
+		$max_sot = max( 1, max( array_map( 'intval', wp_list_pluck( $rows, 'sot' ) ) ) );
+
+		// Urutan awal: SoT terlama dulu, yang tanpa SoT di belakang.
+		usort( $rows, function ( $a, $b ) {
+			return (int) $b['sot'] <=> (int) $a['sot'];
+		} );
 
 		ob_start();
 		?>
 		<div class="gub">
 			<?php $f = self::findings( $rows ); ?>
 			<?php if ( $f ) : ?>
-				<h2>Temuan Utama</h2>
-				<ul class="gub-findings"><?php foreach ( $f as $x ) : ?><li><?php echo wp_kses_post( $x ); ?></li><?php endforeach; ?></ul>
+				<div class="gub-findings">
+					<h2>Temuan Utama</h2>
+					<ul><?php foreach ( $f as $x ) : ?><li><?php echo wp_kses_post( $x ); ?></li><?php endforeach; ?></ul>
+				</div>
 			<?php endif; ?>
 
-			<h2>Tabel Hasil Uji Baterai</h2>
+			<h2>Hasil Uji Baterai</h2>
 			<div class="gub-tools">
 				<input type="search" class="gub-search" placeholder="Cari HP atau chipset…" aria-label="Cari HP">
-				<select class="gub-brand" aria-label="Filter merek"><option value="">Semua merek</option><?php foreach ( $brands as $b ) : ?><option><?php echo esc_html( $b ); ?></option><?php endforeach; ?></select>
-				<a class="gub-csv" href="<?php echo esc_url( self::csv_url() ); ?>">Unduh CSV</a>
+				<?php if ( count( $brands ) > 1 ) : ?>
+					<select class="gub-brand" aria-label="Filter merek"><option value="">Semua merek</option><?php foreach ( $brands as $b ) : ?><option><?php echo esc_html( $b ); ?></option><?php endforeach; ?></select>
+				<?php endif; ?>
+				<select class="gub-sort" aria-label="Urutkan">
+					<option value="sot">SoT terlama</option>
+					<option value="charge">Cas tercepat</option>
+					<option value="gaming">Paling irit gaming</option>
+					<option value="tested">Terbaru diuji</option>
+					<option value="mah">Baterai terbesar</option>
+				</select>
 			</div>
-			<div class="gub-wrap">
-			<table class="gub-table">
-				<thead><tr>
-					<?php foreach ( $show as $k ) : ?>
-						<th data-k="<?php echo esc_attr( $k ); ?>" data-type="<?php echo esc_attr( $cols[ $k ][1] ); ?>" tabindex="0" role="button"><?php echo esc_html( 'model' === $k ? 'HP' : $cols[ $k ][0] ); ?></th>
-					<?php endforeach; ?>
-				</tr></thead>
-				<tbody>
-				<?php foreach ( $rows as $r ) : ?>
-					<tr data-brand="<?php echo esc_attr( $r['brand'] ); ?>">
-						<?php foreach ( $show as $k ) : ?>
-							<?php
-							$v    = $r[ $k ];
-							$sort = $v;
-							if ( 'model' === $k ) {
-								$name = trim( $r['brand'] . ' ' . $r['model'] );
-								$txt  = $r['review'] ? '<a href="' . esc_url( $r['review'] ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name );
-								$txt .= ! empty( $r['video'] ) ? ' <a href="' . esc_url( $r['video'] ) . '" target="_blank" rel="noopener" title="Video pengujian" aria-label="Video pengujian ' . esc_attr( $name ) . '">▶</a>' : '';
-								$txt .= $r['note'] ? '<br><small>' . esc_html( $r['note'] ) . '</small>' : '';
-								$sort = $name;
-							} elseif ( 'sot' === $k ) {
-								$txt = esc_html( GUB_Data::sot_label( $v ) );
-							} elseif ( 'mah' === $k ) {
-								$txt = '' === $v ? '–' : esc_html( number_format_i18n( $v ) );
-							} elseif ( 'gaming' === $k ) {
-								$txt = '' === $v ? '–' : esc_html( number_format_i18n( $v, 0 ) ) . '%';
-							} elseif ( 'charge' === $k ) {
-								$txt = '' === $v ? '–' : (int) $v . ' mnt' . ( $r['watt'] ? ' <small>(' . (int) $r['watt'] . 'W)</small>' : '' );
-							} elseif ( 'tested' === $k ) {
-								$txt = $v ? esc_html( wp_date( 'M Y', strtotime( $v ) ) ) : '–';
-							} else {
-								$txt = '' === $v ? '–' : esc_html( $v );
-							}
-							?>
-							<td data-v="<?php echo esc_attr( $sort ); ?>"><?php echo $txt; // phpcs:ignore ?></td>
-						<?php endforeach; ?>
-					</tr>
-				<?php endforeach; ?>
-				</tbody>
-			</table>
-			</div>
-			<p class="gub-small">Klik judul kolom untuk mengurutkan. <?php echo count( $rows ); ?> HP<?php echo $dates ? ', diuji ' . esc_html( wp_date( 'F Y', strtotime( reset( $dates ) ) ) . ' – ' . wp_date( 'F Y', strtotime( end( $dates ) ) ) ) : ''; ?>.</p>
+
+			<ol class="gub-list">
+			<?php foreach ( $rows as $i => $r ) : ?>
+				<?php
+				$name = trim( $r['brand'] . ' ' . $r['model'] );
+				$sot  = (int) $r['sot'];
+				$meta_line = array_filter( array(
+					$r['chipset'] ? esc_html( $r['chipset'] ) : '',
+					'' !== $r['mah'] ? esc_html( number_format_i18n( $r['mah'] ) ) . ' mAh' : '',
+					$r['screen'] ? esc_html( $r['screen'] ) : '',
+				) );
+				$stats = array();
+				if ( '' !== $r['gaming'] ) {
+					$stats[] = array( 'Gaming 1 jam', '−' . esc_html( number_format_i18n( $r['gaming'], 0 ) ) . '%', 'baterai turun' );
+				}
+				if ( '' !== $r['charge'] ) {
+					$stats[] = array( 'Cas 0–100%', (int) $r['charge'] . ' mnt', $r['watt'] ? (int) $r['watt'] . 'W' : '' );
+				} elseif ( $r['watt'] ) {
+					$stats[] = array( 'Charger', (int) $r['watt'] . 'W', '' );
+				}
+				if ( '' !== $r['price'] ) {
+					$stats[] = array( 'Harga', 'Rp' . esc_html( number_format_i18n( $r['price'] ) ), '' );
+				}
+				?>
+				<li class="gub-card" data-brand="<?php echo esc_attr( $r['brand'] ); ?>" data-sot="<?php echo esc_attr( $r['sot'] ); ?>" data-charge="<?php echo esc_attr( $r['charge'] ); ?>" data-gaming="<?php echo esc_attr( $r['gaming'] ); ?>" data-tested="<?php echo esc_attr( $r['tested'] ); ?>" data-mah="<?php echo esc_attr( $r['mah'] ); ?>">
+					<div class="gub-head">
+						<span class="gub-rank" aria-hidden="true"><?php echo (int) $i + 1; ?></span>
+						<div class="gub-title">
+							<h3><?php echo $r['review'] ? '<a href="' . esc_url( $r['review'] ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name ); ?></h3>
+							<?php if ( $meta_line ) : ?><p class="gub-sub"><?php echo implode( ' · ', $meta_line ); // phpcs:ignore ?></p><?php endif; ?>
+						</div>
+					</div>
+
+					<div class="gub-sot">
+						<div class="gub-sot-top">
+							<span class="gub-label">Screen-on-time</span>
+							<span class="gub-sot-val"><?php echo $sot ? self::fmt_sot( $sot )[0] : '–'; // phpcs:ignore ?></span>
+						</div>
+						<?php if ( $sot ) : ?>
+							<div class="gub-bar" role="presentation"><span style="width:<?php echo esc_attr( round( $sot / $max_sot * 100, 1 ) ); ?>%"></span></div>
+						<?php endif; ?>
+					</div>
+
+					<?php if ( $stats ) : ?>
+						<dl class="gub-stats">
+							<?php foreach ( $stats as $st ) : ?>
+								<div><dt><?php echo esc_html( $st[0] ); ?></dt><dd><?php echo $st[1]; // phpcs:ignore ?><?php echo $st[2] ? ' <small>' . esc_html( $st[2] ) . '</small>' : ''; ?></dd></div>
+							<?php endforeach; ?>
+						</dl>
+					<?php endif; ?>
+
+					<div class="gub-foot">
+						<?php if ( $r['tested'] ) : ?><span>Diuji <?php echo esc_html( wp_date( 'j M Y', strtotime( $r['tested'] ) ) ); ?></span><?php endif; ?>
+						<?php if ( ! empty( $r['video'] ) ) : ?><a href="<?php echo esc_url( $r['video'] ); ?>" target="_blank" rel="noopener"><svg class="gub-play" viewBox="0 0 10 12" width="9" height="11" aria-hidden="true"><path d="M0 0l10 6-10 6z" fill="currentColor"/></svg> Video uji</a><?php endif; ?>
+						<?php if ( $r['review'] ) : ?><a href="<?php echo esc_url( $r['review'] ); ?>">Baca review</a><?php endif; ?>
+					</div>
+					<?php if ( $r['note'] ) : ?>
+						<details class="gub-note"><summary>Catatan pengujian</summary><p><?php echo esc_html( $r['note'] ); ?></p></details>
+					<?php endif; ?>
+				</li>
+			<?php endforeach; ?>
+			</ol>
+			<p class="gub-empty" hidden>Tidak ada HP yang cocok.</p>
+			<p class="gub-small"><?php echo count( $rows ); ?> HP<?php echo $dates ? ', diuji ' . esc_html( wp_date( 'F Y', strtotime( reset( $dates ) ) ) . ( reset( $dates ) !== end( $dates ) ? ' – ' . wp_date( 'F Y', strtotime( end( $dates ) ) ) : '' ) ) : ''; ?>.</p>
 
 			<?php if ( '' !== trim( $meta['method'] ) ) : ?>
 				<h2>Metodologi Pengujian</h2>

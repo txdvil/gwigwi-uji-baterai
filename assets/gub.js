@@ -1,34 +1,29 @@
 (function () {
 	document.querySelectorAll('.gub').forEach(function (box) {
-		var table = box.querySelector('.gub-table'), tbody = table.tBodies[0];
-		var search = box.querySelector('.gub-search'), brand = box.querySelector('.gub-brand');
-		function filter() {
-			var q = (search.value || '').toLowerCase(), b = brand.value;
-			Array.prototype.forEach.call(tbody.rows, function (tr) {
-				var ok = (!q || tr.textContent.toLowerCase().indexOf(q) > -1) && (!b || tr.getAttribute('data-brand') === b);
-				tr.style.display = ok ? '' : 'none';
+		var list = box.querySelector('.gub-list'), empty = box.querySelector('.gub-empty');
+		var search = box.querySelector('.gub-search'), brand = box.querySelector('.gub-brand'), sort = box.querySelector('.gub-sort');
+		var cards = Array.prototype.slice.call(list.children);
+		function apply() {
+			var q = (search.value || '').toLowerCase(), b = brand ? brand.value : '', shown = 0;
+			cards.forEach(function (c) {
+				var ok = (!q || c.textContent.toLowerCase().indexOf(q) > -1) && (!b || c.getAttribute('data-brand') === b);
+				c.hidden = !ok; if (ok) { shown++; }
 			});
+			empty.hidden = shown > 0;
 		}
-		search.addEventListener('input', filter);
-		brand.addEventListener('change', filter);
-		table.querySelectorAll('th').forEach(function (th, i) {
-			function sort() {
-				var num = /int|num/.test(th.getAttribute('data-type')), dir = th.classList.contains('desc') ? 1 : -1;
-				if (!th.classList.contains('asc') && !th.classList.contains('desc')) { dir = num ? -1 : 1; }
-				table.querySelectorAll('th').forEach(function (x) { x.classList.remove('asc', 'desc'); });
-				th.classList.add(dir > 0 ? 'asc' : 'desc');
-				var rows = Array.prototype.slice.call(tbody.rows);
-				rows.sort(function (a, b) {
-					var x = a.cells[i].getAttribute('data-v'), y = b.cells[i].getAttribute('data-v');
-					if (x === '' && y !== '') { return 1; }
-					if (y === '' && x !== '') { return -1; }
-					if (num) { return (parseFloat(x) - parseFloat(y)) * dir; }
-					return x.localeCompare(y, 'id') * dir;
-				});
-				rows.forEach(function (r) { tbody.appendChild(r); });
-			}
-			th.addEventListener('click', sort);
-			th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } });
-		});
+		function order() {
+			var k = sort.value, asc = (k === 'charge' || k === 'gaming');
+			cards.sort(function (a, c) {
+				var x = a.getAttribute('data-' + k), y = c.getAttribute('data-' + k);
+				if (x === '' && y !== '') { return 1; }
+				if (y === '' && x !== '') { return -1; }
+				if (k === 'tested') { return y.localeCompare(x); }
+				return asc ? parseFloat(x) - parseFloat(y) : parseFloat(y) - parseFloat(x);
+			});
+			cards.forEach(function (c, i) { list.appendChild(c); var r = c.querySelector('.gub-rank'); if (r) { r.textContent = i + 1; } });
+		}
+		search.addEventListener('input', apply);
+		if (brand) { brand.addEventListener('change', apply); }
+		sort.addEventListener('change', order);
 	});
 })();

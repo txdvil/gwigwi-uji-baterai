@@ -1,15 +1,39 @@
-.gub-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px;align-items:center}
-.gub-tools input,.gub-tools select{padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:14px}
-.gub-search{flex:1;min-width:180px}
-.gub-csv{margin-left:auto;font-size:14px}
-.gub-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.gub-table{width:100%;border-collapse:collapse;font-size:14px;min-width:640px}
-.gub-table th,.gub-table td{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);text-align:left;vertical-align:top}
-.gub-table th{cursor:pointer;white-space:nowrap;user-select:none;background:rgba(0,0,0,.03)}
-.gub-table th[data-type=int],.gub-table th[data-type=num],.gub-table td:nth-child(n+3){text-align:right}
-.gub-table td:nth-child(n+3){white-space:nowrap}
-.gub-table th.asc:after{content:" ▲";font-size:.8em}
-.gub-table th.desc:after{content:" ▼";font-size:.8em}
-.gub-table td small{opacity:.7}
-.gub-small{font-size:13px;opacity:.75}
-.gub-findings li{margin-bottom:4px}
+.gub{--gub-accent:#e50012;--gub-line:rgba(128,128,128,.22);--gub-soft:rgba(128,128,128,.08);--gub-muted:.68}
+.gub *{box-sizing:border-box}
+.gub-findings{background:var(--gub-soft);border-left:4px solid var(--gub-accent);border-radius:8px;padding:14px 18px;margin:0 0 24px}
+.gub-findings h2{margin:0 0 8px;font-size:1.15em}
+.gub-findings ul{margin:0;padding-left:1.1em}
+.gub-findings li{margin:4px 0;line-height:1.5}
+.gub-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.gub-tools input,.gub-tools select{height:40px;padding:0 10px;border:1px solid var(--gub-line);border-radius:8px;font-size:15px;background:transparent;color:inherit;max-width:100%}
+.gub-search{flex:1 1 220px}
+.gub-list{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.gub-card{border:1px solid var(--gub-line);border-radius:12px;padding:16px;margin:0;display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.02)}
+.gub-head{display:flex;gap:12px;align-items:flex-start}
+.gub-rank{flex:none;width:30px;height:30px;border-radius:50%;background:var(--gub-accent);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.gub-title{min-width:0}
+.gub-title h3{margin:0;font-size:1.05em;line-height:1.3}
+.gub-title h3 a{color:inherit;text-decoration:none}
+.gub-title h3 a:hover{text-decoration:underline}
+.gub-sub{margin:3px 0 0;font-size:13px;opacity:var(--gub-muted);line-height:1.4}
+.gub-sot-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gub-label,.gub-stats dt{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:var(--gub-muted)}
+.gub-sot-val{font-size:1.7em;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.gub-sot-val small{font-size:.55em;font-weight:600;opacity:.75;margin-left:1px}
+.gub-bar{height:8px;border-radius:99px;background:var(--gub-soft);margin-top:8px;overflow:hidden}
+.gub-bar span{display:block;height:100%;border-radius:99px;background:var(--gub-accent)}
+.gub-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:0}
+.gub-stats div{background:var(--gub-soft);border-radius:8px;padding:8px 10px}
+.gub-stats dt{margin:0}
+.gub-stats dd{margin:2px 0 0;font-weight:700;font-size:1.05em;font-variant-numeric:tabular-nums}
+.gub-stats dd small{font-weight:500;opacity:var(--gub-muted);font-size:.75em}
+.gub-foot{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;align-items:center;margin-top:auto}
+.gub-foot span{opacity:var(--gub-muted)}
+.gub-foot a{color:var(--gub-accent);text-decoration:none;font-weight:600}
+.gub-note{font-size:13.5px;border-top:1px dashed var(--gub-line);padding-top:10px}
+.gub-note summary{cursor:pointer;font-weight:600;opacity:.85}
+.gub-note p{margin:8px 0 0;line-height:1.55}
+.gub-small{font-size:13px;opacity:var(--gub-muted);margin-top:12px}
+.gub-small a{color:var(--gub-accent)}
+@media (max-width:480px){.gub-list{grid-template-columns:1fr}.gub-card{padding:14px}.gub-sot-val{font-size:1.5em}}
+.gub-play{vertical-align:-1px;margin-right:2px}

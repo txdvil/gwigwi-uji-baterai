@@ -180,6 +180,13 @@ class GUB_Admin {
 				<?php wp_nonce_field( 'gub_save' ); ?>
 
 				<h2>Hasil Uji</h2>
+				<?php if ( GUB_Specs::ready() ) : $todo = GUB_Specs::todo(); ?>
+					<p>
+						<button type="button" class="button" id="gub-spec" data-rows="<?php echo esc_attr( wp_json_encode( $todo ) ); ?>" <?php disabled( ! $todo ); ?>>Lengkapi spek otomatis (<?php echo count( $todo ); ?> HP)</button>
+						<span class="description">Mengisi kolom spek yang kosong (chipset, baterai, layar, charger, harga) dari GSMArena/situs resmi, plus link review di situs ini. Hasil uji tidak disentuh. Simpan perubahan Anda dulu sebelum menekan tombol ini.</span>
+					</p>
+					<p id="gub-spec-status"></p>
+				<?php endif; ?>
 				<p class="description">SoT dan waktu cas dalam <strong>menit</strong> (7 jam 35 menit = 455). Gaming = persen baterai yang turun selama 1 jam. Kosongkan kolom yang tidak diuji.</p>
 				<div style="overflow-x:auto">
 				<table class="widefat striped" id="gub-table">
@@ -233,6 +240,22 @@ class GUB_Admin {
 			rows.forEach(add);
 			if (!rows.length) { add(); }
 			document.getElementById('gub-add').onclick = function () { add(); };
+			var sb = document.getElementById('gub-spec');
+			if (sb) {
+				sb.onclick = function () {
+					var todo = JSON.parse(sb.getAttribute('data-rows') || '[]'), st = document.getElementById('gub-spec-status'), i = 0, log = [];
+					sb.disabled = true;
+					(function next() {
+						if (i >= todo.length) { st.innerHTML = 'Selesai. Memuat ulang…<br><small>' + log.join('<br>') + '</small>'; setTimeout(function () { location.reload(); }, 2500); return; }
+						var idx = todo[i++];
+						st.textContent = 'Mencari spek ' + i + '/' + todo.length + '…';
+						var f = new FormData(); f.append('action', 'gub_spec_fill'); f.append('nonce', <?php echo wp_json_encode( wp_create_nonce( 'gub_yt' ) ); ?>); f.append('i', idx);
+						fetch(<?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, { method: 'POST', body: f, credentials: 'same-origin' }).then(function (r) { return r.json(); })
+							.then(function (r) { var d = document.createElement('div'); d.textContent = r.data && r.data.message ? r.data.message : 'gagal'; log.push(d.innerHTML); })
+							.catch(function () { log.push('baris ' + idx + ': gagal (timeout?)'); }).then(next);
+					})();
+				};
+			}
 			document.getElementById('gub-form').addEventListener('submit', function () {
 				var out = [];
 				tb.querySelectorAll('tr').forEach(function (tr) {

@@ -1,7 +1,7 @@
 === GwiGwi Uji Baterai ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "original data" yang mudah dikutip Google dan AI search.
@@ -25,6 +25,11 @@ Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
 * Schema Dataset (Google Dataset Search) dan versi CSV di ?gub_csv=1.
 
 == Changelog ==
+
+= 1.1.0 =
+* Tampilan baru: kartu per HP (peringkat, SoT besar dengan bar, metrik lain hanya bila ada, catatan bisa dibuka/tutup), nyaman di HP dan desktop. Bisa diurutkan: SoT terlama, cas tercepat, paling irit gaming, terbaru, baterai terbesar.
+* Tombol "Lengkapi spek otomatis": chipset, baterai, layar, charger, dan harga diisi dari GSMArena/situs resmi lewat riset web AI, plus link review dari situs sendiri. Hanya kolom kosong; hasil uji tidak disentuh.
+* Link unduh CSV dihapus dari halaman publik.
 
 = 1.0.1 =
 * Cache halaman berisi [uji_baterai] (LiteSpeed Cache, WP Rocket, W3TC, WP Super Cache, SiteGround) otomatis dibersihkan setiap data disimpan atau hasil YouTube dimasukkan ke tabel.
