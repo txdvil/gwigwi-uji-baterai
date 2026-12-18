@@ -150,7 +150,10 @@ class GUB_Front {
 				?>
 				<li class="gub-card" data-brand="<?php echo esc_attr( $r['brand'] ); ?>" data-sot="<?php echo esc_attr( $r['sot'] ); ?>" data-charge="<?php echo esc_attr( $r['charge'] ); ?>" data-gaming="<?php echo esc_attr( $r['gaming'] ); ?>" data-tested="<?php echo esc_attr( $r['tested'] ); ?>" data-mah="<?php echo esc_attr( $r['mah'] ); ?>">
 					<div class="gub-head">
-						<span class="gub-rank" aria-hidden="true"><?php echo (int) $i + 1; ?></span>
+						<div class="gub-thumb<?php echo empty( $r['image'] ) ? ' gub-noimg' : ''; ?>">
+							<?php if ( ! empty( $r['image'] ) ) : ?><img src="<?php echo esc_url( $r['image'] ); ?>" alt="<?php echo esc_attr( $name ); ?>" loading="lazy" decoding="async"><?php endif; ?>
+							<span class="gub-rank" aria-hidden="true"><?php echo (int) $i + 1; ?></span>
+						</div>
 						<div class="gub-title">
 							<h3><?php echo $r['review'] ? '<a href="' . esc_url( $r['review'] ) . '">' . esc_html( $name ) . '</a>' : esc_html( $name ); ?></h3>
 							<?php if ( $meta_line ) : ?><p class="gub-sub"><?php echo implode( ' · ', $meta_line ); // phpcs:ignore ?></p><?php endif; ?>
@@ -187,7 +190,7 @@ class GUB_Front {
 			<?php endforeach; ?>
 			</ol>
 			<p class="gub-empty" hidden>Tidak ada HP yang cocok.</p>
-			<p class="gub-small"><?php echo count( $rows ); ?> HP<?php echo $dates ? ', diuji ' . esc_html( wp_date( 'F Y', strtotime( reset( $dates ) ) ) . ( reset( $dates ) !== end( $dates ) ? ' – ' . wp_date( 'F Y', strtotime( end( $dates ) ) ) : '' ) ) : ''; ?>.</p>
+			<p class="gub-small"><?php echo count( $rows ); ?> HP<?php echo $dates ? ', diuji ' . esc_html( wp_date( 'F Y', strtotime( reset( $dates ) ) ) . ( reset( $dates ) !== end( $dates ) ? ' – ' . wp_date( 'F Y', strtotime( end( $dates ) ) ) : '' ) ) : ''; ?>.<?php echo array_filter( wp_list_pluck( $rows, 'image' ) ) ? ' Gambar HP: GSMArena.' : ''; ?></p>
 
 			<?php if ( '' !== trim( $meta['method'] ) ) : ?>
 				<h2>Metodologi Pengujian</h2>

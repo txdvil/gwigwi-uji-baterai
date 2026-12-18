@@ -22,6 +22,7 @@ class GUB_Data {
 			'tested'   => array( 'Tanggal uji', 'date' ),
 			'review'   => array( 'URL review', 'url' ),
 			'video'    => array( 'Video uji', 'url' ),
+			'image'    => array( 'Gambar HP', 'url' ),
 			'note'     => array( 'Catatan', 'text' ),
 		);
 	}

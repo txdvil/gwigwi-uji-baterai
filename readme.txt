@@ -1,7 +1,7 @@
 === GwiGwi Uji Baterai ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 
 Tabel data uji baterai HP (screen-on-time, gaming, pengisian) untuk dijadikan "original data" yang mudah dikutip Google dan AI search.
@@ -25,6 +25,9 @@ Butuh GwiGwi Paraphraser aktif (API YouTube, caption, Claude/Gemini).
 * Schema Dataset (Google Dataset Search) dan versi CSV di ?gub_csv=1.
 
 == Changelog ==
+
+= 1.2.0 =
+* Gambar HP di setiap kartu, diambil dari halaman spesifikasi GSMArena lewat tombol "Lengkapi spek otomatis". Gambar diunduh ke Media Library (tidak hotlink), dengan keterangan "Gambar HP: GSMArena" di bawah daftar. Bisa diganti manual lewat kolom Gambar HP.
 
 = 1.1.0 =
 * Tampilan baru: kartu per HP (peringkat, SoT besar dengan bar, metrik lain hanya bila ada, catatan bisa dibuka/tutup), nyaman di HP dan desktop. Bisa diurutkan: SoT terlama, cas tercepat, paling irit gaming, terbaru, baterai terbesar.

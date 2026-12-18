@@ -24,7 +24,7 @@ class GUB_Specs {
 	public static function todo() {
 		$out = array();
 		foreach ( GUB_Data::rows() as $i => $r ) {
-			foreach ( array_merge( self::FIELDS, array( 'review' ) ) as $k ) {
+			foreach ( array_merge( self::FIELDS, array( 'review', 'image' ) ) as $k ) {
 				if ( '' === (string) ( $r[ $k ] ?? '' ) ) {
 					$out[] = $i;
 					break;
@@ -61,10 +61,51 @@ class GUB_Specs {
 		return '';
 	}
 
+	const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+	private static function get( $url ) {
+		$res = wp_remote_get( $url, array( 'timeout' => 20, 'headers' => array( 'User-Agent' => self::UA, 'Accept-Language' => 'en' ) ) );
+		return ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) ? '' : (string) wp_remote_retrieve_body( $res );
+	}
+
+	/** URL gambar utama HP dari halaman spek GSMArena (atau dari pencarian GSMArena). */
+	public static function gsmarena_image( $name, $page = '' ) {
+		if ( ! $page || false === strpos( $page, 'gsmarena.com/' ) ) {
+			$html = self::get( 'https://www.gsmarena.com/results.php3?sQuickSearch=yes&sName=' . rawurlencode( $name ) );
+			if ( preg_match( '~<div class="makers">.*?<a href="([^"]+\.php)"~s', $html, $m ) ) {
+				$page = 'https://www.gsmarena.com/' . ltrim( $m[1], '/' );
+			}
+		}
+		if ( ! $page ) {
+			return array( '', '' );
+		}
+		$html = self::get( $page );
+		if ( preg_match( '~class="specs-photo-main".*?<img[^>]+src="([^"]+)"~s', $html, $m ) || preg_match( '~(https://fdn2?\.gsmarena\.com/vv/bigpic/[^"\']+\.(?:jpg|png|webp))~i', $html, $m ) ) {
+			return array( $m[1], $page );
+		}
+		return array( '', $page );
+	}
+
+	/** Unduh gambar ke Media Library (tidak hotlink), kembalikan URL lokal. */
+	public static function sideload( $url, $name ) {
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$id = media_sideload_image( $url, 0, $name, 'id' );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		update_post_meta( $id, '_wp_attachment_image_alt', $name );
+		wp_update_post( array( 'ID' => $id, 'post_excerpt' => 'Gambar: GSMArena' ) );
+		update_post_meta( $id, '_gub_source', 'gsmarena' );
+		$src = wp_get_attachment_image_src( $id, 'medium' );
+		return $src ? $src[0] : wp_get_attachment_url( $id );
+	}
+
 	/** @return array|WP_Error spek yang ditemukan */
 	public static function lookup( $r ) {
 		$name   = trim( $r['brand'] . ' ' . $r['model'] );
-		$prompt = "Cari spesifikasi resmi HP \"{$name}\"" . ( $r['chipset'] ? " (chipset {$r['chipset']})" : '' ) . ". Utamakan GSMArena, situs resmi merek, dan media teknologi Indonesia. Catat: chipset, kapasitas baterai (mAh), layar (ukuran inci, jenis panel, refresh rate), daya fast charging kabel maksimal (W) dan daya charger di dalam kotak bila disebut, serta harga resmi di Indonesia saat rilis (Rp, varian termurah). Sebutkan URL sumber untuk tiap angka. Bila ada beberapa varian/region, pilih varian Indonesia.";
+		$prompt = "Cari spesifikasi resmi HP \"{$name}\"" . ( $r['chipset'] ? " (chipset {$r['chipset']})" : '' ) . ". Utamakan GSMArena (sertakan URL halaman spesifikasinya di gsmarena.com), situs resmi merek, dan media teknologi Indonesia. Catat: chipset, kapasitas baterai (mAh), layar (ukuran inci, jenis panel, refresh rate), daya fast charging kabel maksimal (W) dan daya charger di dalam kotak bila disebut, serta harga resmi di Indonesia saat rilis (Rp, varian termurah). Sebutkan URL sumber untuk tiap angka. Bila ada beberapa varian/region, pilih varian Indonesia.";
 		$res    = GWP_AI::research( $prompt, 'Anda peneliti spesifikasi gadget. Hanya fakta yang ada di sumber, jangan menebak.', 4 );
 		if ( is_wp_error( $res ) ) {
 			return $res;
@@ -83,7 +124,7 @@ class GUB_Specs {
 		);
 		$json = GWP_AI::generate_json(
 			array( array( 'text' => "HP: {$name}\n\nCATATAN RISET:\n" . $res['text'] . "\n\nSUMBER:\n" . implode( "\n", wp_list_pluck( (array) ( $res['sources'] ?? array() ), 'url' ) ) ) ),
-			"Ubah catatan riset menjadi data spesifikasi. Aturan:\n- Isi hanya yang tertulis jelas di catatan; kosongkan string atau isi 0 bila tidak ada atau ragu.\n- chipset: nama lengkap, mis. \"MediaTek Helio G81 Ultimate\".\n- screen: ringkas, mis. \"6,78\\\" AMOLED 120Hz\".\n- watt: daya charger di dalam kotak bila disebut, kalau tidak ada pakai daya fast charging kabel maksimal.\n- price: harga resmi Indonesia saat rilis dalam rupiah (angka saja), 0 bila tidak ada harga Indonesia.\n- source: satu URL sumber utama (GSMArena atau situs resmi).\n- JANGAN mengisi hasil uji baterai apa pun.",
+			"Ubah catatan riset menjadi data spesifikasi. Aturan:\n- Isi hanya yang tertulis jelas di catatan; kosongkan string atau isi 0 bila tidak ada atau ragu.\n- chipset: nama lengkap, mis. \"MediaTek Helio G81 Ultimate\".\n- screen: ringkas, mis. \"6,78\\\" AMOLED 120Hz\".\n- watt: daya charger di dalam kotak bila disebut, kalau tidak ada pakai daya fast charging kabel maksimal.\n- price: harga resmi Indonesia saat rilis dalam rupiah (angka saja), 0 bila tidak ada harga Indonesia.\n- source: URL halaman spesifikasi GSMArena bila ada di catatan/sumber, kalau tidak ada pakai situs resmi.\n- JANGAN mengisi hasil uji baterai apa pun.",
 			$schema,
 			0.1
 		);
@@ -144,6 +185,23 @@ class GUB_Specs {
 					$src[ strtolower( $name ) ] = esc_url_raw( $spec['source'] );
 					update_option( 'gub_spec_sources', $src, false );
 				}
+			}
+		}
+
+		if ( '' === (string) ( $r['image'] ?? '' ) ) {
+			$srcs = get_option( 'gub_spec_sources', array() );
+			$page = is_array( $srcs ) ? (string) ( $srcs[ strtolower( $name ) ] ?? '' ) : '';
+			list( $img ) = self::gsmarena_image( $name, $page );
+			if ( $img ) {
+				$local = self::sideload( $img, $name );
+				if ( ! is_wp_error( $local ) ) {
+					$r['image'] = $local;
+					$filled[]   = 'gambar';
+				} else {
+					$err .= ( $err ? '; ' : '' ) . 'gambar gagal diunduh: ' . $local->get_error_message();
+				}
+			} else {
+				$err .= ( $err ? '; ' : '' ) . 'gambar tidak ditemukan di GSMArena';
 			}
 		}
 
